@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Trading Bot Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f1115;
+    color: #e8e8e8;
+    padding: 16px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-bottom: 60px;
+  }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 20px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1a1d24; padding: 4px 10px; border-radius: 6px;
+    font-size: 12px; color: #aaa; margin-left: 10px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #1d9e75; animation: pulse 2s infinite;
+  }
+  .dot.off { background: #888; animation: none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 700px) {
+    .grid4 { grid-template-columns: repeat(2, 1fr); }
+    .grid3 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: #16191f;
+    border: 1px solid #232730;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .lbl { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .val { font-size: 22px; font-weight: 500; }
+  .sub { font-size: 12px; margin-top: 3px; color: #888; }
+  .green { color: #1d9e75; }
+  .red { color: #e24b4a; }
+  .amber { color: #ba7517; }
+
+  .section-title {
+    font-size: 12px; color: #888; text-transform: uppercase;
+    letter-spacing: 0.06em; margin-bottom: 10px; font-weight: 500;
+  }
+  .coin-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #232730;
+  }
+  .coin-row:last-child { border-bottom: none; }
+  .coin-name { font-size: 15px; font-weight: 500; }
+  .coin-price { font-size: 13px; color: #aaa; margin-top: 2px; }
+  .coin-meta { text-align: right; font-size: 12px; color: #888; }
+  .badge {
+    display: inline-block; font-size: 10px; padding: 2px 7px;
+    border-radius: 3px; font-weight: 500; margin-left: 6px;
+  }
+  .b-bull { background: #1a3d31; color: #4cd9a8; }
+  .b-bear { background: #3d1a1a; color: #ff8a8a; }
+  .b-flat { background: #232730; color: #888; }
+  .b-long { background: #1a3d31; color: #4cd9a8; }
+  .b-short { background: #3d1a1a; color: #ff8a8a; }
+
+  .trade-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #232730; font-size: 13px;
+  }
+  .trade-row:last-child { border-bottom: none; }
+  .trade-time { font-size: 11px; color: #666; }
+
+  .chart-wrap { position: relative; width: 100%; height: 180px; }
+
+  .empty { color: #666; font-size: 13px; text-align: center; padding: 20px 0; }
+
+  .footer {
+    text-align: center; font-size: 11px; color: #555;
+    margin-top: 24px; padding-top: 16px; border-top: 1px solid #232730;
+  }
+</style>
+</head>
+<body>
+
+<div style="display:flex;align-items:center;flex-wrap:wrap;">
+  <h1>📊 Trading Bot Dashboard</h1>
+  <span class="status-pill"><span class="dot" id="liveDot"></span><span id="liveText">Verbinden…</span></span>
+</div>
+<div class="subtitle">Paper trading op Hyperliquid · EMA 9/21 + RSI 14 + Momentum strategie</div>
+
+<div class="grid4">
+  <div class="card"><div class="lbl">Portfolio</div><div class="val" id="portVal">—</div><div class="sub" id="portPct">—</div></div>
+  <div class="card"><div class="lbl">Unrealized P&L</div><div class="val" id="upnl">—</div><div class="sub" id="upnlSub">—</div></div>
+  <div class="card"><div class="lbl">Open positie</div><div class="val" id="posVal">—</div><div class="sub" id="posSub">—</div></div>
+  <div class="card"><div class="lbl">Win rate</div><div class="val" id="winRate">—</div><div class="sub" id="winSub">—</div></div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="section-title">Portfolio waarde over tijd</div>
+  <div class="chart-wrap"><canvas id="portChart"></canvas></div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div class="section-title">Live coins</div>
+  <div id="coinsList"><div class="empty">Wachten op data…</div></div>
+</div>
+
+<div class="card">
+  <div class="section-title">Recente trades</div>
+  <div id="tradesList"><div class="empty">Nog geen trades</div></div>
+</div>
+
+<div class="footer">
+  Auto-refresh elke 10 seconden · Laatste update: <span id="lastUpdate">—</span>
+</div>
+
+<script>
+// ─── CONFIG: vul deze twee in ───
+const SUPABASE_URL = "https://uobkqampgkwxwhztcfcp.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVvYmtxYW1wZ2t3eHdoenRjZmNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyNDY4NjIsImV4cCI6MjA5MzgyMjg2Mn0.2kaHQjsgapy2jCVBjplM9r_0uowlZAbt3eYWsabM5wk";
+// ─────────────────────────────────
+
+const REFRESH_MS = 10000;
+let portChart;
+
+function fmt(n, d=2) {
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return "$" + Number(n).toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+function fmtP(n) {
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return (n>=0?"+":"") + Number(n).toFixed(2) + "%";
+}
+
+async function fetchLatestStatus() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/bot_status?order=timestamp.desc&limit=1`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  const data = await r.json();
+  return data[0] || null;
+}
+
+async function fetchPortHistory() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/bot_status?order=timestamp.desc&limit=200&select=timestamp,portfolio_value`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  const data = await r.json();
+  return data.reverse();
+}
+
+async function fetchTrades() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/bot_trades?order=timestamp.desc&limit=15`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  });
+  return r.json();
+}
+
+function setLive(on) {
+  document.getElementById("liveDot").className = on ? "dot" : "dot off";
+  document.getElementById("liveText").textContent = on ? "Live" : "Geen verbinding";
+}
+
+function renderStatus(s) {
+  if (!s) return;
+
+  const port = s.portfolio_value;
+  const startVal = 100;
+  const pnlPct = ((port - startVal) / startVal) * 100;
+
+  const portEl = document.getElementById("portVal");
+  portEl.textContent = fmt(port);
+  portEl.className = "val " + (port >= startVal ? "green" : "red");
+
+  const portPctEl = document.getElementById("portPct");
+  portPctEl.textContent = fmtP(pnlPct);
+  portPctEl.className = "sub " + (pnlPct >= 0 ? "green" : "red");
+
+  const upnl = s.unrealized_pnl || 0;
+  const upnlEl = document.getElementById("upnl");
+  upnlEl.textContent = (upnl >= 0 ? "+" : "") + fmt(upnl);
+  upnlEl.className = "val " + (upnl >= 0 ? "green" : "red");
+  document.getElementById("upnlSub").textContent = s.position_side ? `${s.position_side.toUpperCase()} positie` : "Geen positie";
+
+  if (s.position_side) {
+    document.getElementById("posVal").textContent = `${s.position_side.toUpperCase()} ${s.position_coin}`;
+    document.getElementById("posVal").className = "val " + (s.position_side === "long" ? "green" : "red");
+    document.getElementById("posSub").textContent = `Entry: ${fmt(s.position_entry, 4)}`;
+  } else {
+    document.getElementById("posVal").textContent = "Flat";
+    document.getElementById("posVal").className = "val";
+    document.getElementById("posSub").textContent = "Wacht op signaal";
+  }
+
+  document.getElementById("winRate").textContent =
+    s.total_trades > 0 ? `${Math.round((s.wins / s.total_trades) * 100)}%` : "—";
+  document.getElementById("winSub").textContent = `${s.total_trades || 0} trades gesloten`;
+
+  // Coins
+  const list = document.getElementById("coinsList");
+  if (s.coins_data && Object.keys(s.coins_data).length) {
+    list.innerHTML = Object.entries(s.coins_data).map(([coin, d]) => {
+      const trend = d.trend || "—";
+      const trendBadge = trend === "bull" ? '<span class="badge b-bull">BULL</span>'
+                       : trend === "bear" ? '<span class="badge b-bear">BEAR</span>'
+                       : '<span class="badge b-flat">—</span>';
+      const rsi = d.rsi !== undefined && d.rsi !== null ? d.rsi.toFixed(0) : "—";
+      const mom = d.momentum !== undefined && d.momentum !== null ? d.momentum.toFixed(2) + "%" : "—";
+      const price = d.price ? fmt(d.price, d.price < 1 ? 6 : 2) : "—";
+      return `<div class="coin-row">
+        <div>
+          <div class="coin-name">${coin} ${trendBadge}</div>
+          <div class="coin-price">${price}</div>
+        </div>
+        <div class="coin-meta">RSI ${rsi} · Mom ${mom}</div>
+      </div>`;
+    }).join("");
+  } else {
+    list.innerHTML = '<div class="empty">Wachten op data…</div>';
+  }
+}
+
+function renderTrades(trades) {
+  const list = document.getElementById("tradesList");
+  if (!trades || !trades.length) {
+    list.innerHTML = '<div class="empty">Nog geen trades</div>';
+    return;
+  }
+  list.innerHTML = trades.map(t => {
+    const time = new Date(t.timestamp).toLocaleString("nl-NL", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+    const isOpen = t.trade_type === "OPEN";
+    const sideBadge = t.side === "long" ? '<span class="badge b-long">LONG</span>' : '<span class="badge b-short">SHORT</span>';
+    const action = isOpen ? "Geopend" : "Gesloten";
+    const pnl = !isOpen && t.profit !== null ? `<span class="${t.profit >= 0 ? 'green' : 'red'}">${t.profit >= 0 ? '+' : ''}${fmt(t.profit)}</span>` : "";
+    return `<div class="trade-row">
+      <div>
+        <div>${sideBadge} ${t.coin} <span style="color:#888;margin-left:4px;">${action}</span></div>
+        <div class="trade-time">${time} · @ ${fmt(t.price, t.price < 1 ? 6 : 2)}</div>
+      </div>
+      <div>${pnl}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderPortChart(history) {
+  if (!history || !history.length) return;
+  const labels = history.map(h => new Date(h.timestamp).toLocaleTimeString("nl-NL", { hour:"2-digit", minute:"2-digit" }));
+  const data = history.map(h => h.portfolio_value);
+
+  if (portChart) portChart.destroy();
+  portChart = new Chart(document.getElementById("portChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        data, borderColor: "#378add", borderWidth: 1.5,
+        pointRadius: 0, tension: 0.3, fill: true,
+        backgroundColor: "rgba(55,138,221,0.08)"
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#666", font:{size:10}, maxTicksLimit: 8, maxRotation: 0 }, grid: { color: "#1f232b" } },
+        y: { ticks: { color: "#666", font:{size:10}, callback: v => "$" + v.toFixed(2) }, grid: { color: "#1f232b" } }
+      }
+    }
+  });
+}
+
+async function refresh() {
+  try {
+    const [status, history, trades] = await Promise.all([
+      fetchLatestStatus(), fetchPortHistory(), fetchTrades()
+    ]);
+    setLive(true);
+    renderStatus(status);
+    renderPortChart(history);
+    renderTrades(trades);
+    document.getElementById("lastUpdate").textContent = new Date().toLocaleTimeString("nl-NL");
+  } catch (e) {
+    setLive(false);
+    console.error("Refresh fout:", e);
+  }
+}
+
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>
